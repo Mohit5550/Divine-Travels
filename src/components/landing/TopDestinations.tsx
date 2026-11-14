@@ -18,7 +18,7 @@ const defaultDestinations = [
     name: 'Haridwar',
     state: 'Uttarakhand',
     tagline: 'Devbhoomi of Nature & Ganga Ghats',
-    image: 'https://images.unsplash.com/photo-1596176530529-78163a4f7af2?w=800&q=80',
+    image: 'https://images.unsplash.com/photo-1596176530529-78163a4f7af2?q=70&w=800&auto=format',
     type: 'destination' as const,
     slug: 'haridwar',
   },
