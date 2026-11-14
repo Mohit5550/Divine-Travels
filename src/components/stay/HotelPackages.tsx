@@ -7,7 +7,7 @@ export function HotelPackages() {
   return (
     <StayPackageView
       category="stay-hotel"
-      heroImage="https://images.unsplash.com/photo-1566073771259-6a8506099945?q=80&w=1600"
+      heroImage="https://images.unsplash.com/photo-1566073771259-6a8506099945?q=70&w=1600&auto=format"
       heroTitle="Hotels & <span class='text-brand-orange'>Resorts</span>"
       heroSubtitle="Comfortable riverside stays with premium amenities and breathtaking views"
       badge="Stay Hotels"

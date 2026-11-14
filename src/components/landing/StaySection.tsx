@@ -11,8 +11,8 @@ const fadeIn = {
   viewport: { once: true, margin: '-50px' },
 }
 
-const HOTEL_IMG = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?q=80&w=1600'
-const CAMP_IMG = 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?q=80&w=1600'
+const HOTEL_IMG = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?q=70&w=1200&auto=format'
+const CAMP_IMG = 'https://images.unsplash.com/photo-1510312305653-8ed496efae75?q=70&w=1200&auto=format'
 
 export function StaySection() {
   const { navigate } = useAppStore()

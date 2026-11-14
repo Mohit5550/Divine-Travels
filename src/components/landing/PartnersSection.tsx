@@ -39,7 +39,7 @@ const partners: Partner[] = [
   {
     id: 'trekking-compass',
     name: 'Trekking Compass',
-    image: '/partners/partner-new.png',
+    image: '/partners/partner-new.webp',
   },
 ]
 
