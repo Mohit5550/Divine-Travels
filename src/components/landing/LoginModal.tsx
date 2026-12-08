@@ -17,6 +17,28 @@ interface LoginModalProps {
   defaultMode?: 'login' | 'register'
 }
 
+// Remembered credentials so users don't retype email/password every login.
+const REMEMBER_KEY = 'dt_remember_creds'
+
+function loadRemembered(): { email: string; password: string } {
+  try {
+    const raw = localStorage.getItem(REMEMBER_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (parsed && typeof parsed.email === 'string') {
+        return { email: parsed.email, password: typeof parsed.password === 'string' ? parsed.password : '' }
+      }
+    }
+  } catch { /* ignore */ }
+  return { email: '', password: '' }
+}
+
+function saveRemembered(email: string, password: string) {
+  try {
+    if (email) localStorage.setItem(REMEMBER_KEY, JSON.stringify({ email, password }))
+  } catch { /* storage full/unavailable — ignore */ }
+}
+
 export function LoginModal({ open, onClose, defaultMode = 'register' }: LoginModalProps) {
   const { setUser, navigate } = useAppStore()
   const [mode, setMode] = useState<'login' | 'register'>(defaultMode)
@@ -32,10 +54,17 @@ export function LoginModal({ open, onClose, defaultMode = 'register' }: LoginMod
 
   // Every fresh open starts on the Create Account form so new visitors can
   // sign up immediately (existing users can switch via the link below).
+  // Saved credentials (if any) are pre-filled so returning users don't retype.
   useEffect(() => {
     if (!open) return
     setMode(defaultMode)
-    setForm({ name: '', email: '', password: '', phone: '' })
+    const remembered = loadRemembered()
+    setForm({
+      name: '',
+      email: remembered.email,
+      password: remembered.password,
+      phone: '',
+    })
     setShowPassword(false)
     setShowForgotPassword(false)
   }, [open, defaultMode])
@@ -65,6 +94,7 @@ export function LoginModal({ open, onClose, defaultMode = 'register' }: LoginMod
       }
 
       setUser(data.user, data.token)
+      saveRemembered(form.email, form.password)
       toast.success(data.message || `Welcome, ${data.user.name}!`)
       onClose()
       autoSubscribe(data.user.id)
@@ -80,7 +110,8 @@ export function LoginModal({ open, onClose, defaultMode = 'register' }: LoginMod
 
   const switchMode = () => {
     setMode(mode === 'login' ? 'register' : 'login')
-    setForm({ name: '', email: '', password: '', phone: '' })
+    // Keep the (possibly remembered) email/password when toggling forms.
+    setForm((f) => ({ ...f, name: '' }))
   }
 
   return (
