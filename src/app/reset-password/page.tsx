@@ -23,16 +23,20 @@ export default function ResetPasswordPage({ searchParams }: { searchParams: Prom
     e.preventDefault()
     setError('')
 
-    if (!token) { setError('Reset token is missing'); return }
+    if (!token) { setError('Reset code or link is missing'); return }
     if (password.length < 6) { setError('Password must be at least 6 characters'); return }
     if (password !== confirmPassword) { setError('Passwords do not match'); return }
 
     setLoading(true)
     try {
+      // The email shows a 6-digit code; the link carries a long token. Accept
+      // both so typing the code from the email actually works.
+      const trimmed = token.trim()
+      const isCode = /^\d{6}$/.test(trimmed)
       const res = await fetch('/api/auth/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, password }),
+        body: JSON.stringify(isCode ? { code: trimmed, password } : { token: trimmed, password }),
       })
       const data = await res.json()
       if (!res.ok) { setError(data.error || 'Something went wrong'); return }
@@ -58,11 +62,15 @@ export default function ResetPasswordPage({ searchParams }: { searchParams: Prom
             <CheckCircle className="w-16 h-16 text-green-500 mx-auto" />
             <p className="text-brand-dark font-medium text-lg">Password Reset Complete!</p>
             <p className="text-sm text-muted-foreground">You can now login with your new password.</p>
-            <a href={process.env.NEXT_PUBLIC_BASE_URL || '/'}>
-              <Button className="bg-brand-orange hover:bg-brand-orange/90 text-white h-11 px-8 rounded-lg">
-                Go to Login
-              </Button>
-            </a>
+            <Button
+              onClick={() => {
+                try { localStorage.setItem('dt_open_login', '1') } catch { /* ignore */ }
+                window.location.href = '/'
+              }}
+              className="bg-brand-orange hover:bg-brand-orange/90 text-white h-11 px-8 rounded-lg"
+            >
+              Go to Login
+            </Button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="p-6 space-y-4">
@@ -76,7 +84,7 @@ export default function ResetPasswordPage({ searchParams }: { searchParams: Prom
             <div className="relative">
               <Key className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <Input
-                placeholder="Reset Token"
+                placeholder="6-digit code from email (or use the link)"
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
                 className="pl-10 h-11 rounded-lg"

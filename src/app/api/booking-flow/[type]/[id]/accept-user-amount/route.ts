@@ -83,6 +83,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ type: s
       booking: { negotiatedPrice: userAmount, priceLocked: true, status: 'confirmed' },
     })
   } catch (error: any) {
-    return NextResponse.json({ error: error?.message || 'Failed to accept amount' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to accept amount' }, { status: 500 })
   }
 }

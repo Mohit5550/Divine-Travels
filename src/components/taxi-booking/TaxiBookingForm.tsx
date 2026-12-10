@@ -29,7 +29,7 @@ import { Navbar } from '@/components/landing/Navbar'
 import { ActivityBar } from '@/components/landing/ActivityBar'
 import { Footer } from '@/components/landing/Footer'
 import { LoginModal } from '@/components/landing/LoginModal'
-import { getAuthHeaders } from '@/lib/auth-client'
+import { getAuthHeaders, rememberTaxiId } from '@/lib/auth-client'
 
 export function TaxiBookingForm() {
   const { navigate, user, isAuthenticated } = useAppStore()
@@ -130,6 +130,10 @@ export function TaxiBookingForm() {
       })
 
       if (res.ok) {
+        const created = await res.json().catch(() => null)
+        // Remember guest-created inquiries so they still show up after login
+        // (the server only returns unowned rows whose ids we can prove).
+        if (created?.id && !localStorage.getItem('dt_user_id')) rememberTaxiId(String(created.id))
         setBookingRef(`DT${Date.now().toString().slice(-8)}`)
         setSubmitted(true)
         toast.success('Booking request submitted! We will contact you shortly.')

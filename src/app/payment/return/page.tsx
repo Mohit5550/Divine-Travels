@@ -3,6 +3,13 @@
 import { Suspense, useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { CheckCircle2, XCircle, Loader2 } from 'lucide-react'
+import { getAuthHeaders } from '@/lib/auth-client'
+
+// Identity must be proven with the JWT from the auth store — the server no
+// longer accepts the forgeable x-user-id header.
+function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  return { ...getAuthHeaders(), ...extra }
+}
 
 function PaymentContent() {
   const searchParams = useSearchParams()
@@ -38,7 +45,7 @@ function PaymentContent() {
           if (verifyRes.ok) {
             verifyData = await verifyRes.json()
             const statusUpper = (verifyData.status || '').toUpperCase()
-            paymentSuccess = ['TXN_SUCCESS', 'SUCCESS', 'COMPLETED', 'CAPTURED', 'PENDING'].includes(statusUpper)
+            paymentSuccess = ['TXN_SUCCESS', 'SUCCESS', 'COMPLETED', 'CAPTURED'].includes(statusUpper)
           }
         } catch (err) {
           console.error('Verification error:', err)
@@ -54,10 +61,7 @@ function PaymentContent() {
               const formData = JSON.parse(pendingApp)
               const createRes = await fetch('/api/package-bookings', {
                 method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'x-user-id': formData.userId || '',
-                },
+                headers: authHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({
                   ...formData,
                   paymentId: verifyData.payment_id,
@@ -78,7 +82,7 @@ function PaymentContent() {
                 let current: any = null
                 try {
                   const curRes = await fetch(`/api/package-bookings/${bookingId}`, {
-                    headers: { 'x-user-id': userId },
+                    headers: authHeaders(),
                   })
                   if (curRes.ok) current = await curRes.json()
                 } catch {}
@@ -91,7 +95,7 @@ function PaymentContent() {
                   : (newPaid >= total && total > 0 ? 'completed' : 'advance_paid')
                 const updateRes = await fetch(`/api/package-bookings/${bookingId}`, {
                   method: 'PUT',
-                  headers: { 'Content-Type': 'application/json', 'x-user-id': userId },
+                  headers: authHeaders({ 'Content-Type': 'application/json' }),
                   body: JSON.stringify({
                     paymentId: verifyData.payment_id,
                     paymentOrderId: verifyData.order_id,
@@ -115,7 +119,7 @@ function PaymentContent() {
                 try {
                   const updateRes = await fetch(`/api/booking-flow/${btype}/${bookingId}/payments/verify`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'x-user-id': userId },
+                    headers: authHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify({ paymentId: verifyData.payment_id, payType }),
                   })
                   bookingUpdated = updateRes.ok
@@ -136,7 +140,7 @@ function PaymentContent() {
               try {
                 await fetch('/api/payments', {
                   method: 'POST',
-                  headers: { 'Content-Type': 'application/json', 'x-user-id': payUserId },
+                  headers: authHeaders({ 'Content-Type': 'application/json' }),
                   body: JSON.stringify({
                     pkgBookingId: bookingId,
                     amount: verifyData.amount,

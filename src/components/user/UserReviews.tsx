@@ -10,6 +10,21 @@ import { Textarea } from '@/components/ui/textarea'
 import { toast } from 'sonner'
 import { getAuthHeaders } from '@/lib/auth-client'
 
+// Declared OUTSIDE the component: defining StarInput inside the render body
+// recreated the component on every render, which remounted it and reset focus
+// on every keystroke/click.
+function StarInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  return (
+    <div className="flex gap-1">
+      {[1, 2, 3, 4, 5].map((s) => (
+        <button key={s} type="button" onClick={() => onChange(s)} className={`p-1 transition-colors ${s <= value ? 'text-brand-gold' : 'text-gray-200'}`}>
+          <Star className="w-6 h-6 fill-current" />
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export function UserReviews() {
   const { user } = useAppStore()
   const queryClient = useQueryClient()
@@ -66,16 +81,6 @@ export function UserReviews() {
     } catch { toast.error('Failed to submit review') }
     finally { setSubmitting(false) }
   }
-
-  const StarInput = ({ value, onChange }: { value: number; onChange: (v: number) => void }) => (
-    <div className="flex gap-1">
-      {[1, 2, 3, 4, 5].map((s) => (
-        <button key={s} type="button" onClick={() => onChange(s)} className={`p-1 transition-colors ${s <= value ? 'text-brand-gold' : 'text-gray-200'}`}>
-          <Star className="w-6 h-6 fill-current" />
-        </button>
-      ))}
-    </div>
-  )
 
   return (
     <div>

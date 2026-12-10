@@ -5,6 +5,17 @@ import { getUserIdFromRequest } from '@/lib/get-user-id'
 
 export async function GET(request: NextRequest) {
   try {
+    // Admin-only: this endpoint returns drafts/inactive images too. The public
+    // site reads /api/gallery instead.
+    const userId = getUserIdFromRequest(request)
+    if (!userId) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
+    }
+    const me = await db.user.findUnique({ where: { id: userId }, select: { role: true } })
+    if (me?.role !== 'admin') {
+      return NextResponse.json({ error: 'Admin access required' }, { status: 403 })
+    }
+
     const { searchParams } = new URL(request.url)
     const page = parseInt(searchParams.get('page') || '1')
     const limit = parseInt(searchParams.get('limit') || '20')

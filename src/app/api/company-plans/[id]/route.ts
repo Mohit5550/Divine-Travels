@@ -1,11 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { getUserIdFromRequest } from '@/lib/get-user-id'
+
+async function requireAdmin(request: NextRequest): Promise<boolean> {
+  const userId = getUserIdFromRequest(request)
+  if (!userId) return false
+  const user = await db.user.findUnique({ where: { id: userId }, select: { role: true } })
+  return user?.role === 'admin'
+}
 
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    if (!(await requireAdmin(request))) {
+      return NextResponse.json({ error: 'Admin only' }, { status: 403 })
+    }
     const { id } = await params
     const body = await request.json()
     const plan = await db.companyPlan.update({
@@ -32,10 +43,13 @@ export async function PUT(
 }
 
 export async function DELETE(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    if (!(await requireAdmin(request))) {
+      return NextResponse.json({ error: 'Admin only' }, { status: 403 })
+    }
     const { id } = await params
     await db.companyPlan.delete({ where: { id } })
     return NextResponse.json({ success: true })

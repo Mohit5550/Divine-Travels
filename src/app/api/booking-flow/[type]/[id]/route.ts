@@ -37,6 +37,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ type: st
 
     return NextResponse.json({ booking, offers, receipts, summary })
   } catch (error: any) {
-    return NextResponse.json({ error: error?.message || 'Failed to fetch booking' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to fetch booking' }, { status: 500 })
   }
 }

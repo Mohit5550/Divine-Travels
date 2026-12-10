@@ -51,6 +51,7 @@ export async function PUT(
     }
 
     const user = await db.user.findUnique({ where: { id: userId } })
+    const isAdmin = user?.role === 'admin'
     const body = await request.json()
     const { status, paymentStatus } = body
 
@@ -61,25 +62,36 @@ export async function PUT(
 
     // Admin can confirm/cancel/complete any booking
     // User can only cancel their own booking
-    if (user?.role !== 'admin') {
+    if (!isAdmin) {
       if (booking.userId !== userId) {
         return NextResponse.json({ error: 'Access denied' }, { status: 403 })
       }
       if (status && status !== 'cancelled') {
         return NextResponse.json({ error: 'Users can only cancel bookings' }, { status: 403 })
       }
+      // A customer must never be able to assert their own payment state.
+      if (paymentStatus) {
+        return NextResponse.json({ error: 'Only admin can update payment status' }, { status: 403 })
+      }
+    }
+
+    if (status) {
+      const VALID = ['pending', 'confirmed', 'completed', 'cancelled', 'rejected']
+      if (!VALID.includes(status)) {
+        return NextResponse.json({ error: 'Invalid status' }, { status: 400 })
+      }
     }
 
     const updateData: Record<string, unknown> = {}
     if (status) updateData.status = status
-    if (paymentStatus) updateData.paymentStatus = paymentStatus
+    if (isAdmin && paymentStatus) updateData.paymentStatus = paymentStatus
 
-    // If confirming, also set payment to paid
-    if (status === 'confirmed') {
+    // Only assert a refund when money was actually collected.
+    if (status === 'confirmed' && isAdmin) {
       updateData.paymentStatus = 'paid'
     }
     if (status === 'cancelled') {
-      updateData.paymentStatus = 'refunded'
+      updateData.paymentStatus = booking.paymentStatus === 'paid' ? 'refunded' : booking.paymentStatus
     }
 
     const updated = await db.booking.update({

@@ -1,5 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { getUserIdFromRequest } from '@/lib/get-user-id'
+
+// Only admins may create/modify partner company plans.
+async function requireAdmin(request: NextRequest): Promise<string | null> {
+  const userId = getUserIdFromRequest(request)
+  if (!userId) return null
+  const user = await db.user.findUnique({ where: { id: userId }, select: { role: true } })
+  return user?.role === 'admin' ? userId : null
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -22,6 +31,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    if (!(await requireAdmin(request))) {
+      return NextResponse.json({ error: 'Admin only' }, { status: 403 })
+    }
     const body = await request.json()
     const { companyId, name, description, price, image, category, duration, highlights, packageSlug } = body
 

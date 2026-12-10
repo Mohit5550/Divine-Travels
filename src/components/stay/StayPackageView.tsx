@@ -18,6 +18,7 @@ import { BackButton } from '@/components/ui/BackButton'
 import { SmartImage } from '@/components/ui/SmartImage'
 import { Footer } from '@/components/landing/Footer'
 import { getSubOptionFromName } from '@/lib/subpackage-utils'
+import { sanitizeHtml } from '@/lib/sanitize'
 
 interface PackageData {
   slug?: string
@@ -156,7 +157,9 @@ export function StayPackageView({
               {badgeIcon}
               <span className="text-brand-orange text-sm font-semibold">{badgeText}</span>
             </div>
-            <h1 className="font-serif text-4xl sm:text-5xl md:text-6xl text-white leading-tight mb-3" dangerouslySetInnerHTML={{ __html: heroTitle }} />
+            {/* heroTitle can come from the tour-destinations DB row, so it is
+                sanitized before being injected as HTML (stored-XSS guard). */}
+            <h1 className="font-serif text-4xl sm:text-5xl md:text-6xl text-white leading-tight mb-3" dangerouslySetInnerHTML={{ __html: sanitizeHtml(heroTitle) }} />
             <p className="text-white/70 text-base sm:text-lg max-w-xl mx-auto leading-relaxed">
               {heroSubtitle}
             </p>

@@ -14,6 +14,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       '/rafting', '/bike-rental', '/taxi', '/trekking', '/adventure',
       '/domestic', '/spiritual', '/international',
       '/hotels', '/camping', '/gallery', '/collaborate', '/about', '/contact', '/blog',
+      // Legal / policy pages (must exist for footer + SEO)
+      '/privacy', '/terms', '/refund', '/cancellation', '/cookie-policy',
     ].map((p) => ({
       url: `${BASE_URL}${p}`,
       lastModified: now,
@@ -25,6 +27,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let packages: { slug: string; updatedAt: Date }[] = []
   let destinations: { slug: string; updatedAt: Date }[] = []
   let blogPosts: { slug: string; updatedAt: Date }[] = []
+  let companies: { slug: string; updatedAt: Date }[] = []
+  let hotelPackages: { slug: string; updatedAt: Date }[] = []
+
+  try {
+    companies = await db.$queryRawUnsafe<{ slug: string; updatedAt: Date }[]>(
+      `SELECT "slug", "updatedAt" FROM "Company" WHERE "active" = 1 AND "slug" IS NOT NULL`
+    )
+  } catch { /* ignore */ }
+
+  try {
+    // Hotel detail lives at /hotel/:slug (separate URL from /package/:slug).
+    hotelPackages = await db.$queryRawUnsafe<{ slug: string; updatedAt: Date }[]>(
+      `SELECT "slug", "updatedAt" FROM "Package" WHERE "active" = 1 AND "slug" IS NOT NULL AND "category" IN ('stay-hotel', 'hotel')`
+    )
+  } catch { /* ignore */ }
 
   try {
     packages = await db.$queryRawUnsafe<{ slug: string; updatedAt: Date }[]>(
@@ -65,5 +82,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.5,
   }))
 
-  return [...staticPages, ...packagePages, ...destinationPages, ...blogPages]
+  const companyPages: MetadataRoute.Sitemap = companies.map((c) => ({
+    url: `${BASE_URL}/company/${c.slug}`,
+    lastModified: c.updatedAt,
+    changeFrequency: 'weekly' as const,
+    priority: 0.6,
+  }))
+
+  const hotelPages: MetadataRoute.Sitemap = hotelPackages.map((h) => ({
+    url: `${BASE_URL}/hotel/${h.slug}`,
+    lastModified: h.updatedAt,
+    changeFrequency: 'weekly' as const,
+    priority: 0.7,
+  }))
+
+  return [...staticPages, ...packagePages, ...destinationPages, ...blogPages, ...companyPages, ...hotelPages]
 }

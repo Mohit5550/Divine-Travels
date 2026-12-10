@@ -58,20 +58,43 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json()
-    const { destinationId, checkIn, checkOut, guests, totalPrice, phone, specialReqs } = body
+    const { destinationId, checkIn, checkOut, guests, phone, specialReqs } = body
 
-    if (!destinationId || !checkIn || !checkOut || !guests || !totalPrice) {
+    if (!destinationId || !checkIn || !checkOut || !guests) {
       return NextResponse.json({ error: 'Required fields missing' }, { status: 400 })
     }
+
+    const destination = await db.destination.findUnique({ where: { id: String(destinationId) } })
+    if (!destination) {
+      return NextResponse.json({ error: 'Destination not found' }, { status: 404 })
+    }
+
+    const inDate = new Date(checkIn)
+    const outDate = new Date(checkOut)
+    if (Number.isNaN(inDate.getTime()) || Number.isNaN(outDate.getTime())) {
+      return NextResponse.json({ error: 'Invalid dates' }, { status: 400 })
+    }
+    if (outDate.getTime() <= inDate.getTime()) {
+      return NextResponse.json({ error: 'Check-out must be after check-in' }, { status: 400 })
+    }
+    const heads = Math.floor(Number(guests))
+    if (!Number.isFinite(heads) || heads < 1 || heads > 100) {
+      return NextResponse.json({ error: 'Invalid guest count' }, { status: 400 })
+    }
+
+    // Price is ALWAYS recomputed from the DB row (price × guests × nights).
+    // The client's totalPrice is never trusted.
+    const nights = Math.max(1, Math.ceil((outDate.getTime() - inDate.getTime()) / 86_400_000))
+    const totalPrice = Math.round(Number(destination.price || 0) * heads * nights)
 
     const booking = await db.booking.create({
       data: {
         userId,
-        destinationId,
-        checkIn: new Date(checkIn),
-        checkOut: new Date(checkOut),
-        guests: Number(guests),
-        totalPrice: Number(totalPrice),
+        destinationId: destination.id,
+        checkIn: inDate,
+        checkOut: outDate,
+        guests: heads,
+        totalPrice,
         phone: phone || null,
         specialReqs: specialReqs || null,
         status: 'pending',

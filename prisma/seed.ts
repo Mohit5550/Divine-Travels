@@ -3,6 +3,7 @@ dotenv.config()
 
 import { PrismaClient } from '@prisma/client'
 import { PrismaLibSql } from '@prisma/adapter-libsql'
+import { hashPassword } from '../src/lib/password'
 
 const adapter = new PrismaLibSql({
   url: process.env.DATABASE_URL!,
@@ -11,6 +12,21 @@ const adapter = new PrismaLibSql({
 const prisma = new PrismaClient({ adapter })
 
 async function main() {
+  // SAFETY: this script deletes every booking, payment, user and coupon it can
+  // reach. It used to run straight against DATABASE_URL, which in production is
+  // the live Turso database — one `npm run db:seed` wiped real customer data.
+  const url = process.env.DATABASE_URL || ''
+  const isLocal = !url || url.includes('127.0.0.1') || url.includes('localhost') || url.endsWith('custom.db')
+  const forced = process.env.SEED_FORCE === 'I_UNDERSTAND_THIS_DELETES_DATA'
+  if (!isLocal && !forced) {
+    console.error('\nREFUSING TO SEED: DATABASE_URL points at a remote/production database.')
+    console.error(`  host: ${(() => { try { return new URL(url).host } catch { return '(unparseable)' } })()}`)
+    console.error('Run against a local file:*.db, or set')
+    console.error('  SEED_FORCE=I_UNDERSTAND_THIS_DELETES_DATA')
+    console.error('to confirm you really want to delete all bookings/payments/users.\n')
+    process.exit(1)
+  }
+
   // Clean existing data
   await prisma.packageWishlist.deleteMany()
   await prisma.notification.deleteMany()
@@ -28,27 +44,35 @@ async function main() {
   await prisma.siteSetting.deleteMany()
   await prisma.contactInquiry.deleteMany()
 
-  // Create admin user
+  // Create admin user.
+  // Password is read from the environment (or generated) and stored via
+  // hashPassword — no credential is hardcoded in the repo anymore.
+  const adminEmail = process.env.SEED_ADMIN_EMAIL || 'admin@divinetravels.in'
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD || `Dt-${Math.random().toString(36).slice(2, 10)}-${Date.now().toString(36)}`
   const admin = await prisma.user.create({
     data: {
-      email: 'divinetravels.in.info@gmail.com',
+      email: adminEmail,
       name: 'Admin',
-      password: 'Divine@198#',
+      password: await hashPassword(adminPassword),
       role: 'admin',
       phone: '+91 9876543210',
     },
   })
+  console.log(`\nSeeded admin: ${adminEmail}`)
+  console.log(`Admin password: ${adminPassword}\n`)
 
   // Create test user
+  const testPassword = process.env.SEED_USER_PASSWORD || 'user123'
   const user = await prisma.user.create({
     data: {
       email: 'user@test.com',
       name: 'Rahul Patel',
-      password: 'user123',
+      password: await hashPassword(testPassword),
       role: 'user',
       phone: '+91 9123456789',
     },
   })
+  console.log(`Seeded test user: user@test.com / ${testPassword}\n`)
 
   // ============ DESTINATIONS ============
   const rishikesh = await prisma.destination.create({

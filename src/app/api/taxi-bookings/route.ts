@@ -16,12 +16,34 @@ export async function GET(request: NextRequest) {
     const where: any = {
       adminNotes: { contains: 'taxi-booking' },
     }
-    if (userId) {
-      // Show the user's own inquiries plus any unowned inquiries (created before login)
-      // so they remain visible and can be claimed by accepting an offer.
-      where.OR = [{ userId }, { userId: null }]
-    } else if (!all) {
-      where.status = 'pending'
+    if (all) {
+      // Dumping every booking (PII + userIds) is admin-only.
+      if (!userId) return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
+      const me = await db.user.findUnique({ where: { id: userId }, select: { role: true } })
+      if (me?.role !== 'admin') return NextResponse.json({ error: 'Admin only' }, { status: 403 })
+    } else if (userId) {
+      // Own bookings, PLUS only those unowned inquiries this browser actually
+      // created while logged out (ids it stored locally). Returning every
+      // userId:null row here leaked every guest's name/phone to any signed-in
+      // user and let them claim other people's inquiries.
+      const raw = searchParams.get('known') || ''
+      const knownIds = raw
+        .split(',')
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0 && s.length <= 64)
+        .slice(0, 50)
+      where.OR = [{ userId }, ...(knownIds.length ? [{ id: { in: knownIds }, userId: null }] : [])]
+    } else {
+      // Anonymous callers get nothing by default. Returning every pending
+      // inquiry here exposed all guests' names/phones to unauthenticated
+      // visitors — only rows this browser can prove it created are returned.
+      const raw = searchParams.get('known') || ''
+      const knownIds = raw
+        .split(',')
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0 && s.length <= 64)
+        .slice(0, 50)
+      where.OR = knownIds.length ? [{ id: { in: knownIds }, userId: null }] : [{ id: '__none__' }]
     }
 
     const [bookings, total] = await Promise.all([

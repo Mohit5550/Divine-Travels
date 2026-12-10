@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { applyPageSeo } from '@/lib/seo'
+import { useCart } from '@/lib/cart'
 
 interface AppUser {
   id: string
@@ -248,9 +249,13 @@ export const useAppStore = create<AppStore>()(
       },
 
       setUser: (user: AppUser | null, token?: string | null) => {
+        // When the caller only updates the user object (e.g. profile save),
+        // keep the existing session token instead of wiping it — otherwise the
+        // user is silently logged out on the next authenticated request.
+        const existingToken = get().token
         set({
           user,
-          token: token ?? null,
+          token: token === undefined ? existingToken : token,
           isAuthenticated: !!user,
           isAdmin: user?.role === 'admin',
         })
@@ -273,6 +278,15 @@ export const useAppStore = create<AppStore>()(
           navHistory: [],
           dashboardTab: null,
         })
+        // Drop the previous user's cart and saved login credentials so the next
+        // person on this browser never inherits them.
+        try {
+          useCart.getState().clear()
+        } catch { /* ignore */ }
+        try {
+          localStorage.removeItem('dt_remember_creds')
+          localStorage.removeItem('dt_user_id')
+        } catch { /* ignore */ }
         syncURL('landing')
       },
     }),

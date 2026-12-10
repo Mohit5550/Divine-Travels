@@ -96,6 +96,7 @@ model Review {
   comment       String
   approved      Boolean     @default(true)
   createdAt     DateTime    @default(now())
+  @@index([userId, destinationId])
 }
 
 model Wishlist {
@@ -105,6 +106,7 @@ model Wishlist {
   user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   destination   Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
   createdAt     DateTime    @default(now())
+  @@index([userId, destinationId])
 }
 
 model Package {
@@ -178,6 +180,7 @@ model PackageReview {
   comment   String
   approved  Boolean  @default(true)
   createdAt DateTime @default(now())
+  @@index([userId, packageId])
 }
 
 model PackageBooking {
@@ -264,6 +267,9 @@ model Payment {
   transactionId String?
   status       String          @default("completed")
   createdAt    DateTime        @default(now())
+  @@index([userId])
+  @@index([pkgBookingId])
+  @@index([bookingId])
 }
 
 // A price offer exchanged during negotiation on a booking (admin <-> user)
@@ -277,6 +283,7 @@ model BookingOffer {
   status      String   @default("pending") // pending | accepted | rejected | countered
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  @@index([bookingId])
 }
 
 // Payment request from admin to user for balance/due amount
@@ -293,6 +300,7 @@ model PaymentRequest {
   message       String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+  @@index([bookingId, userId])
 }
 
 // A receipt for any payment made against a booking (advance, balance, or full).
@@ -311,6 +319,9 @@ model PaymentReceipt {
   note        String?
    status      String   @default("completed")
   createdAt   DateTime @default(now())
+  @@index([bookingType, bookingId])
+  @@index([userId])
+  @@index([txnId])
 }
 
 model SiteSetting {
@@ -419,6 +430,7 @@ model CompanyPlan {
   company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+  @@index([companyId])
 }
 
 model HeroNotice {
@@ -508,6 +520,7 @@ model Blog {
   metaDescription String?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
+  @@index([categoryId])
 }
 
 model GalleryImage {
@@ -565,4 +578,5 @@ model Refund {
   adminNote     String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+  @@index([userId, bookingId])
 }

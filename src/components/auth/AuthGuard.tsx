@@ -64,6 +64,16 @@ export function AuthGuard() {
 
   useEffect(() => {
     installFetchGuard()
+    // Allow other routes (e.g. /reset-password) to hand off to the login modal
+    // by dropping a one-shot flag before navigating to the app shell.
+    try {
+      if (localStorage.getItem('dt_open_login') === '1') {
+        localStorage.removeItem('dt_open_login')
+        useAppStore.getState().setLoginOpen(true)
+      }
+    } catch {
+      /* ignore */
+    }
   }, [])
 
   useEffect(() => {

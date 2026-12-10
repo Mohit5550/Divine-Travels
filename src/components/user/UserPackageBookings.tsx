@@ -88,7 +88,7 @@ export function UserPackageBookings() {
       localStorage.setItem('dt_service', 'unified')
       localStorage.setItem('dt_booking_type', 'package')
       localStorage.setItem('dt_pay_type', 'advance')
-      window.location.href = payData.payment_page
+      window.location.assign(payData.payment_page)
     } catch {
       toast.error('Failed to initiate payment')
     }
@@ -109,7 +109,7 @@ export function UserPackageBookings() {
       localStorage.setItem('dt_service', 'unified')
       localStorage.setItem('dt_booking_type', 'package')
       localStorage.setItem('dt_pay_type', 'balance')
-      window.location.href = payData.payment_page
+      window.location.assign(payData.payment_page)
     } catch {
       toast.error('Failed to initiate payment')
     }

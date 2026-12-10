@@ -54,7 +54,7 @@ export function AdminTaxiBookings() {
   const fetchBookings = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await fetch(`/api/taxi-bookings?all=true&page=${page}&limit=20`)
+      const res = await fetch(`/api/taxi-bookings?all=true&page=${page}&limit=20`, { headers: { ...getAuthHeaders() } })
       if (res.ok) {
         const data = await res.json()
         if (Array.isArray(data)) {

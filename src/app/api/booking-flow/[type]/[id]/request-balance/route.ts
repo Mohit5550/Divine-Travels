@@ -51,6 +51,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ type: s
       whatsappUrl,
     })
   } catch (error: any) {
-    return NextResponse.json({ error: error?.message || 'Failed to send payment notice' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to send payment notice' }, { status: 500 })
   }
 }

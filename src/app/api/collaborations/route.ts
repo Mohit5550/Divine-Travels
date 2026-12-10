@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error('Creator application submission error:', error)
     return NextResponse.json(
-      { error: error?.message || 'Failed to submit creator application' },
+      { error: 'Failed to submit creator application' },
       { status: 500 }
     )
   }

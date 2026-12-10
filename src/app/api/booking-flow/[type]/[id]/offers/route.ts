@@ -28,7 +28,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ type: st
     const offers = await fetchOffers(type as any, id)
     return NextResponse.json(offers)
   } catch (error: any) {
-    return NextResponse.json({ error: error?.message || 'Failed' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to fetch offers' }, { status: 500 })
   }
 }
 
@@ -82,6 +82,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ type: s
 
     return NextResponse.json(offer, { status: 201 })
   } catch (error: any) {
-    return NextResponse.json({ error: error?.message || 'Failed to create offer' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to create offer' }, { status: 500 })
   }
 }

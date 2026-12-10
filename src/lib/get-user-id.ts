@@ -14,6 +14,8 @@ export function getUserIdFromRequest(request: Request): string | null {
       return null
     }
   }
-  // Fallback: check x-user-id header (for backwards compatibility during migration)
-  return request.headers.get('x-user-id')
+  // SECURITY: never trust the x-user-id header. It is trivially forgeable and
+  // would let any caller impersonate any user (including admins).
+  // Identity must always come from a verified JWT.
+  return null
 }

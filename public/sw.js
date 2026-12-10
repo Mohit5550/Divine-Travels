@@ -22,7 +22,7 @@ self.addEventListener('push', (event) => {
   const options = {
     body: data.body,
     icon: data.icon || '/icon-192x192.png',
-    badge: data.badge || '/badge-72x72.png',
+    badge: data.badge || '/favicon-48x48.png',
     tag: data.tag || 'divine-travels',
     renotify: true,
     vibrate: [100, 50, 100],

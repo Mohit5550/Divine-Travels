@@ -59,6 +59,18 @@ export async function PUT(
     const { status, paymentId, paymentOrderId, paymentStatus, paymentAmount, paymentCompletedAt } = body
 
     const user = await db.user.findUnique({ where: { id: userId } })
+    const isAdmin = user?.role === 'admin'
+
+    // Ownership check applies to EVERY update — not only when `status` is sent.
+    // Otherwise a caller could omit `status` and edit another user's payment
+    // fields (amount/status) on a booking they do not own.
+    const existing = await db.packageBooking.findUnique({ where: { id } })
+    if (!existing) {
+      return NextResponse.json({ error: 'Booking not found' }, { status: 404 })
+    }
+    if (!isAdmin && existing.userId !== userId) {
+      return NextResponse.json({ error: 'You can only update your own bookings' }, { status: 403 })
+    }
 
     // If updating status, validate it
     if (status) {
@@ -78,21 +90,16 @@ export async function PUT(
       }
 
       // Only admin can confirm/cancel/complete bookings
-      if (user?.role !== 'admin') {
-        if (status !== 'cancelled') {
-          return NextResponse.json({ error: 'Only admin can update booking status' }, { status: 403 })
-        }
-        const existing = await db.packageBooking.findUnique({ where: { id } })
-        if (!existing || existing.userId !== userId) {
-          return NextResponse.json({ error: 'You can only cancel your own bookings' }, { status: 403 })
-        }
+      if (!isAdmin && status !== 'cancelled') {
+        return NextResponse.json({ error: 'Only admin can update booking status' }, { status: 403 })
       }
     }
 
     // Server-side payment verification: a non-admin marking a booking as paid
     // must prove the payment actually succeeded at the gateway. This prevents a
     // user from marking their own booking "completed" without ever paying.
-    if (paymentStatus === 'completed' && user?.role !== 'admin') {
+    let verifiedAmount = 0
+    if (paymentStatus === 'completed' && !isAdmin) {
       if (!paymentId) {
         return NextResponse.json(
           { error: 'Payment reference is required to mark this booking as paid' },
@@ -108,6 +115,7 @@ export async function PUT(
             { status: 402 }
           )
         }
+        verifiedAmount = Number(gw.amount)
       } catch {
         return NextResponse.json(
           { error: 'Could not verify payment with the gateway' },
@@ -121,8 +129,15 @@ export async function PUT(
     if (paymentId) updateData.paymentId = String(paymentId)
     if (paymentOrderId) updateData.paymentOrderId = String(paymentOrderId)
     if (paymentStatus) updateData.paymentStatus = String(paymentStatus)
-    if (paymentAmount !== undefined) updateData.paymentAmount = Math.round(Number(paymentAmount))
-    if (paymentCompletedAt) updateData.paymentCompletedAt = new Date(paymentCompletedAt)
+    if (paymentAmount !== undefined) {
+      const amt = Math.round(Number(paymentAmount))
+      // Ignore junk (NaN/negative) instead of writing it into an Int column.
+      if (Number.isFinite(amt) && amt >= 0) updateData.paymentAmount = amt
+    }
+    if (paymentCompletedAt) {
+      const d = new Date(paymentCompletedAt)
+      if (!Number.isNaN(d.getTime())) updateData.paymentCompletedAt = d
+    }
 
     const booking = await db.packageBooking.update({
       where: { id },
@@ -137,14 +152,21 @@ export async function PUT(
       },
     })
 
-    // Create a Payment record when payment is completed
+    // Create a Payment record when payment is completed. The amount is the one
+    // the gateway actually reported — never a client-supplied figure.
     if (paymentStatus === 'completed' && paymentId) {
       try {
+        const paidAmount =
+          verifiedAmount > 0
+            ? Math.round(verifiedAmount)
+            : isAdmin && paymentAmount !== undefined && Number.isFinite(Number(paymentAmount))
+              ? Math.round(Number(paymentAmount))
+              : booking.totalPrice || 0
         await db.payment.create({
           data: {
             userId: booking.user.id,
             pkgBookingId: booking.id,
-            amount: paymentAmount || booking.totalPrice || 0,
+            amount: paidAmount,
             method: 'online',
             transactionId: paymentId,
             status: 'completed',

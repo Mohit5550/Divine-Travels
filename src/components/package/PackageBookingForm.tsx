@@ -244,6 +244,41 @@ export function PackageBookingForm() {
 
   const displayPrice = effectivePrice ?? pkg?.price ?? 0
 
+  // NOTE: every hook must run before any early return. This useCallback used
+  // to sit below the `if (!isAuthenticated)` return, so logging in changed the
+  // hook count between renders and React crashed with
+  // "Rendered more hooks than during the previous render".
+  const handleApplyCoupon = useCallback(async () => {
+    if (!couponCode.trim()) return
+    if (!pkg) return
+
+    setValidatingCoupon(true)
+    try {
+      const res = await fetch(`/api/coupons/validate?code=${couponCode.trim().toUpperCase()}`)
+      const result = await res.json()
+
+      if (!result.valid) {
+        toast.error(result.error || 'Invalid coupon code')
+        setAppliedCoupon(null)
+        return
+      }
+
+      if (!pkg) return
+      const baseTotal = (effectivePrice ?? pkg.price) * form.numberOfPeople
+      let discount = Math.round(baseTotal * (result.discountPct / 100))
+      if (result.maxDiscount && discount > result.maxDiscount) {
+        discount = result.maxDiscount
+      }
+
+      setAppliedCoupon({ code: result.code, discountPct: result.discountPct, discountAmount: discount })
+      toast.success(`Coupon applied! You save ₹${discount}`)
+    } catch {
+      toast.error('Failed to validate coupon')
+    } finally {
+      setValidatingCoupon(false)
+    }
+  }, [couponCode, pkg, effectivePrice, form.numberOfPeople])
+
   // If not authenticated, show login modal
   if (!isAuthenticated) {
     return (
@@ -287,37 +322,6 @@ export function PackageBookingForm() {
     setForm({ ...form, numberOfPeople: newVal })
   }
 
-  const handleApplyCoupon = useCallback(async () => {
-    if (!couponCode.trim()) return
-    if (!pkg) return
-
-    setValidatingCoupon(true)
-    try {
-      const res = await fetch(`/api/coupons/validate?code=${couponCode.trim().toUpperCase()}`)
-      const result = await res.json()
-
-      if (!result.valid) {
-        toast.error(result.error || 'Invalid coupon code')
-        setAppliedCoupon(null)
-        return
-      }
-
-      if (!pkg) return
-      const baseTotal = (effectivePrice ?? pkg.price) * form.numberOfPeople
-      let discount = Math.round(baseTotal * (result.discountPct / 100))
-      if (result.maxDiscount && discount > result.maxDiscount) {
-        discount = result.maxDiscount
-      }
-
-      setAppliedCoupon({ code: result.code, discountPct: result.discountPct, discountAmount: discount })
-      toast.success(`Coupon applied! You save ₹${discount}`)
-    } catch {
-      toast.error('Failed to validate coupon')
-    } finally {
-      setValidatingCoupon(false)
-    }
-  }, [couponCode, pkg, effectivePrice, form.numberOfPeople])
-
   const isAdventure = pkg?.category === 'adventure'
 
   const handleProceedToPay = async () => {
@@ -357,7 +361,11 @@ export function PackageBookingForm() {
           customer_email: user?.email,
           booking_id: 'pending',
           service: 'package',
-          amount: pricePerPerson * (form.numberOfPeople || 1),
+          // Amount is computed server-side from the package row — never send it.
+          packageId: selectedPackageId,
+          numberOfPeople: form.numberOfPeople,
+          preferredDate: form.preferredDate,
+          couponCode: appliedCoupon?.code || '',
         }),
       })
 

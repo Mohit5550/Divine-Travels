@@ -32,7 +32,6 @@ import { RefundPolicy } from '@/components/pages/RefundPolicy'
 import { CancellationPolicy } from '@/components/pages/CancellationPolicy'
 import { CookiePolicy } from '@/components/pages/CookiePolicy'
 import { WhatsAppWidget } from '@/components/ui/WhatsAppWidget'
-import { CookieConsent } from '@/components/ui/CookieConsent'
 import { TrustGuarantee } from '@/components/landing/TrustGuarantee'
 import { FAQSection } from '@/components/landing/FAQSection'
 import { CreatorCollaborationPage } from '@/components/landing/CreatorCollaborationPage'
@@ -79,8 +78,17 @@ export default function Home() {
   const [hydrated, setHydrated] = useState(false)
 
   useEffect(() => {
-    try { useAppStore.persist.rehydrate(); useCart.persist.rehydrate() } catch {}
-    setHydrated(true)
+    const run = async () => {
+      try {
+        // Wait for persisted state to apply before rendering (mirrors page.tsx)
+        await Promise.resolve(useAppStore.persist.rehydrate())
+        await Promise.resolve(useCart.persist.rehydrate())
+      } catch {
+        setRenderError(true)
+      }
+      setHydrated(true)
+    }
+    run()
   }, [])
 
   useEffect(() => {
@@ -164,14 +172,15 @@ export default function Home() {
   }, [currentView])
 
   return (
-    <ErrorBoundary fallback={renderLanding()}>
+    <ErrorBoundary>
       <main className="min-h-screen flex flex-col">
         {hydrated && !selfContainedViews.includes(currentView) && currentView !== 'landing' && <Navbar />}
         <div key={hydrated ? (currentView || 'landing') : 'splash'} className="flex-1">
           {hydrated ? renderView() : <ViewLoader />}
         </div>
         {hydrated && currentView !== 'admin-dashboard' && !voucherModalOpen && <WhatsAppWidget />}
-        <CookieConsent />
+        {/* CookieConsent is rendered once in layout.tsx — a second copy here
+            stacked on top of it made the dismiss button need two clicks. */}
         <BootSplash visible={!hydrated} />
       </main>
     </ErrorBoundary>

@@ -13,38 +13,38 @@ export function AdminReviews() {
   const queryClient = useQueryClient()
   const [filter, setFilter] = useState<'all' | 'destination' | 'package'>('all')
   const [page, setPage] = useState(1)
-  const destTotalPagesRef = useRef(1)
-  const pkgTotalPagesRef = useRef(1)
 
-  const { data: destReviews = [], isLoading: loading1 } = useQuery({
+  // totalPages travels WITH the query data. It used to be stashed in a ref
+  // written from inside queryFn and read during render, which is both a
+  // rules-of-hooks violation and racy (the ref could be stale or still 1).
+  const { data: destData = { items: [], totalPages: 1 }, isLoading: loading1 } = useQuery({
     queryKey: ['admin-reviews-dest', user?.id, page],
-    queryFn: async () => {
+    queryFn: async (): Promise<{ items: any[]; totalPages: number }> => {
       const res = await fetch(`/api/admin/reviews?page=${page}&limit=20&for=destination`, { headers: { ...getAuthHeaders() } })
-      if (!res.ok) return []
+      if (!res.ok) return { items: [], totalPages: 1 }
       const json = await res.json()
       if (json && !Array.isArray(json) && json.data) {
-        destTotalPagesRef.current = json.totalPages || 1
-        return json.data
+        return { items: json.data, totalPages: json.totalPages || 1 }
       }
-      destTotalPagesRef.current = 1
-      return Array.isArray(json) ? json : []
+      return { items: Array.isArray(json) ? json : [], totalPages: 1 }
     },
   })
 
-  const { data: pkgReviews = [], isLoading: loading2 } = useQuery({
+  const { data: pkgData = { items: [], totalPages: 1 }, isLoading: loading2 } = useQuery({
     queryKey: ['admin-reviews-pkg', user?.id, page],
-    queryFn: async () => {
+    queryFn: async (): Promise<{ items: any[]; totalPages: number }> => {
       const res = await fetch(`/api/admin/reviews?page=${page}&limit=20&for=package`, { headers: { ...getAuthHeaders() } })
-      if (!res.ok) return []
+      if (!res.ok) return { items: [], totalPages: 1 }
       const json = await res.json()
       if (json && !Array.isArray(json) && json.data) {
-        pkgTotalPagesRef.current = json.totalPages || 1
-        return json.data
+        return { items: json.data, totalPages: json.totalPages || 1 }
       }
-      pkgTotalPagesRef.current = 1
-      return Array.isArray(json) ? json : []
+      return { items: Array.isArray(json) ? json : [], totalPages: 1 }
     },
   })
+
+  const destReviews = destData.items
+  const pkgReviews = pkgData.items
 
   const toggleApprove = async (reviewId: string, approved: boolean, for_pkg: string) => {
     try {
@@ -78,9 +78,9 @@ export function AdminReviews() {
     : pkgReviews.map((r: Record<string, unknown>) => ({ ...r, _type: 'package' }))
 
   const isLoading = loading1 || loading2
-  const currentTotalPages = filter === 'destination' ? destTotalPagesRef.current
-    : filter === 'package' ? pkgTotalPagesRef.current
-    : Math.max(destTotalPagesRef.current, pkgTotalPagesRef.current)
+  const currentTotalPages = filter === 'destination' ? destData.totalPages
+    : filter === 'package' ? pkgData.totalPages
+    : Math.max(destData.totalPages, pkgData.totalPages)
 
   const handleFilterChange = (f: typeof filter) => {
     setFilter(f)

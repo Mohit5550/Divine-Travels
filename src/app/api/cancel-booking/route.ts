@@ -32,11 +32,16 @@ export async function POST(request: NextRequest) {
     })
   } catch (error: any) {
     console.error('Cancel booking error:', error)
-    const message = error.message || 'Failed to cancel booking'
-    const status = message === 'Booking not found' ? 404
-      : message === 'Unauthorized' ? 403
-      : message === 'Booking already cancelled' ? 409
-      : 500
+    // Only known, intentional messages are surfaced — anything else (Prisma
+    // errors, gateway internals) must not leak to the client.
+    const known: Record<string, number> = {
+      'Booking not found': 404,
+      'Unauthorized': 403,
+      'Booking already cancelled': 409,
+    }
+    const raw = typeof error?.message === 'string' ? error.message : ''
+    const status = known[raw] ?? 500
+    const message = known[raw] ? raw : 'Failed to cancel booking'
     return NextResponse.json({ error: message }, { status })
   }
 }

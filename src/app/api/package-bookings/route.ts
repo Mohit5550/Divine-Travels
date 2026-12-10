@@ -4,6 +4,7 @@ import { notifyAdmin } from '@/lib/notify'
 import { sendBookingConfirmationEmail } from '@/lib/email'
 import { resolveCampingTier, maxTierPax, evenSplit, computeHotelBreakdown, nightsBetween } from '@/lib/hotelBooking'
 import { getUserIdFromRequest } from '@/lib/get-user-id'
+import { checkPaymentStatus } from '@/lib/kwikupi'
 
 // GET /api/package-bookings - List bookings (admin: all, user: own)
 export async function GET(request: Request) {
@@ -226,11 +227,39 @@ export async function POST(request: Request) {
       }
     }
 
-    // The form sends `pricePerPerson` which already reflects any date-based
-    // availability override (effectivePrice) for the chosen travel date.
-    // Fall back to the package's standard price when not provided.
-    const incomingUnitPrice =
-      typeof pricePerPerson === 'number' && pricePerPerson > 0 ? pricePerPerson : pkg.price
+    // SECURITY: never accept a client-named unit price. The only legitimate
+    // values are the package's own price(s) or a date-based availability price
+    // for this service/date — exactly what the client UI is allowed to show.
+    // Anything else silently falls back to the package price.
+    let incomingUnitPrice = pkg.price
+    if (typeof pricePerPerson === 'number' && Number.isFinite(pricePerPerson) && pricePerPerson > 0) {
+      const allowed: number[] = [pkg.price]
+      if (pkg.originalPrice && pkg.originalPrice > 0) allowed.push(pkg.originalPrice)
+      try {
+        const service = pkg.category || ''
+        const aliases: Record<string, string[]> = {
+          'bike-rental': ['bike-rental', 'bike'],
+          'taxi-booking': ['taxi-booking', 'taxi'],
+          'stay-hotel': ['stay-hotel', 'stay'],
+          'stay-camping': ['stay-camping', 'stay'],
+          'domestic-tours': ['domestic-tours', 'tour-packages'],
+          'spiritual-tours': ['spiritual-tours', 'tour-packages'],
+          'international-tours': ['international-tours', 'tour-packages'],
+        }
+        const dateStr = new Date(preferredDate).toISOString().split('T')[0]
+        const records = await db.dateAvailability.findMany({
+          where: { service: { in: aliases[service] || [service] } },
+        })
+        for (const r of records) {
+          const inRange = r.dateTo ? dateStr >= r.date && dateStr <= r.dateTo : r.date === dateStr
+          if (inRange && typeof r.price === 'number') allowed.push(r.price)
+        }
+      } catch {
+        // availability lookup is advisory only; package price still applies
+      }
+      const match = allowed.find((p) => Math.abs(p - pricePerPerson) < 0.51)
+      incomingUnitPrice = match ?? pkg.price
+    }
 
     let unitPrice = isStayBooking ? pkg.price : incomingUnitPrice
     let baseTotal = isStayBooking ? stayBaseTotal : unitPrice * (numberOfPeople || 1)
@@ -328,7 +357,8 @@ export async function POST(request: Request) {
         paymentId: paymentId || null,
         paymentOrderId: paymentOrderId || null,
         paymentStatus: 'pending',
-        paymentAmount: paymentAmount ? Number(paymentAmount) : null,
+        // Never store a client-declared paid amount as truth.
+        paymentAmount: null,
         paymentCompletedAt: null,
       },
       include: {
@@ -347,21 +377,27 @@ export async function POST(request: Request) {
     const serviceLabel = (pkg.category || 'Package').replace(/-/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase())
     notifyAdmin('New Package Booking', `${serviceLabel}: ${fullName} booked "${pkg.name}" for ${numberOfPeople} person(s) on ${preferredDate}`, 'booking', `/admin?tab=${pkg.category || 'package-bookings'}`)
 
-    // Create Payment record if booking was created with completed payment
+    // Create Payment record only after the gateway confirms the transaction.
+    // The client's claim that a payment completed is never trusted on its own.
     if (paymentStatus === 'completed' && paymentId) {
       try {
-        await db.payment.create({
-          data: {
-            userId,
-            pkgBookingId: booking.id,
-            amount: paymentAmount ? Number(paymentAmount) : totalPrice,
-            method: 'online',
-            transactionId: paymentId,
-            status: 'completed',
-          },
-        })
+        const gw = await checkPaymentStatus(String(paymentId))
+        const paidStatuses = ['TXN_SUCCESS', 'SUCCESS', 'COMPLETED', 'CAPTURED']
+        if (paidStatuses.includes((gw.status || '').toUpperCase())) {
+          const paidAmount = Number(gw.amount)
+          await db.payment.create({
+            data: {
+              userId,
+              pkgBookingId: booking.id,
+              amount: Number.isFinite(paidAmount) && paidAmount > 0 ? Math.round(paidAmount) : totalPrice,
+              method: 'online',
+              transactionId: String(paymentId),
+              status: 'completed',
+            },
+          })
+        }
       } catch (err) {
-        console.error('Failed to create payment record:', err)
+        console.error('Failed to verify/create payment record:', err)
       }
     }
 

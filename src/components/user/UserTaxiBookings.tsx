@@ -6,7 +6,7 @@ import { CalendarDays, Users, FileText, Tag, Clock, Car, MapPin, CreditCard, X }
 import { Button } from '@/components/ui/button'
 import { BookingCardActions } from '../booking/BookingCardActions'
 import { toast } from 'sonner'
-import { getAuthHeaders } from '@/lib/auth-client'
+import { getAuthHeaders, getKnownTaxiIds } from '@/lib/auth-client'
 
 export function UserTaxiBookings() {
   const { user } = useAppStore()
@@ -14,7 +14,8 @@ export function UserTaxiBookings() {
   const { data: bookings = [], isLoading } = useQuery({
     queryKey: ['user-taxi-bookings', user?.id],
     queryFn: async () => {
-      const res = await fetch('/api/taxi-bookings', { headers: { ...getAuthHeaders() } })
+      const known = getKnownTaxiIds()
+      const res = await fetch(`/api/taxi-bookings${known}`, { headers: { ...getAuthHeaders() } })
       if (!res.ok) return []
       return res.json()
     },

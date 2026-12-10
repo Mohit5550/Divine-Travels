@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { BookingOffers } from './BookingOffers'
 import { BookingPayments } from './BookingPayments'
+import { getAuthHeaders } from '@/lib/auth-client'
 
 export function BookingCardActions({
   type,
@@ -24,7 +25,7 @@ export function BookingCardActions({
     queryKey: ['booking-detail', type, id],
     queryFn: async () => {
       const res = await fetch(`/api/booking-flow/${type}/${id}`, {
-        headers: { 'x-user-id': userId || (typeof window !== 'undefined' ? localStorage.getItem('dt_user_id') || '' : '') },
+        headers: getAuthHeaders(),
       })
       if (!res.ok) throw new Error('Failed')
       return res.json()

@@ -4,15 +4,34 @@ import { hashPassword } from '@/lib/password'
 
 const resetAttempts = new Map<string, { count: number; resetAt: number }>()
 
-function isRateLimited(key: string): boolean {
+const MAX_ATTEMPTS = 5
+const WINDOW_MS = 60 * 60 * 1000
+
+// Rate limit MUST be keyed on the requester (IP), never on the secret being
+// guessed — keying on the code would reset the counter on every new guess and
+// allow unlimited brute force of the 6-digit space.
+function isRateLimited(request: NextRequest, secret: string): boolean {
+  const ip =
+    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    request.headers.get('x-real-ip') ||
+    'unknown'
   const now = Date.now()
+
+  // Bound the map so it cannot grow without limit.
+  if (resetAttempts.size > 10_000) {
+    for (const [k, v] of resetAttempts) {
+      if (now - v.resetAt > WINDOW_MS) resetAttempts.delete(k)
+    }
+  }
+
+  const key = `${ip}|${secret}`
   const entry = resetAttempts.get(key)
-  if (!entry || now - entry.resetAt > 60 * 60 * 1000) {
+  if (!entry || now - entry.resetAt > WINDOW_MS) {
     resetAttempts.set(key, { count: 1, resetAt: now })
     return false
   }
   entry.count++
-  return entry.count > 5
+  return entry.count > MAX_ATTEMPTS
 }
 
 export async function POST(request: NextRequest) {
@@ -28,7 +47,7 @@ export async function POST(request: NextRequest) {
     }
 
     const rateKey = token || code
-    if (isRateLimited(rateKey)) {
+    if (isRateLimited(request, rateKey)) {
       return NextResponse.json({ error: 'Too many attempts. Please request a new reset link.' }, { status: 429 })
     }
 

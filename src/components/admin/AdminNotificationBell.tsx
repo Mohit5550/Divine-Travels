@@ -131,23 +131,8 @@ export function AdminNotificationBell({ onSelectTab }: { onSelectTab?: (tab: str
   const initialLoadDone = useRef(false)
   const seenIds = useRef<Set<string>>(new Set())
 
-  useEffect(() => {
-    if (!user?.id) return
-    fetchNotifications()
-    const interval = setInterval(fetchNotifications, 5000)
-    return () => clearInterval(interval)
-  }, [user?.id])
-
-  useEffect(() => {
-    function handleClick(e: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClick)
-    return () => document.removeEventListener('mousedown', handleClick)
-  }, [])
-
+  // Declared BEFORE the polling effect that uses it (a function declared later
+  // in the component body is a use-before-define).
   async function fetchNotifications() {
     if (!user?.id) return
     try {
@@ -223,6 +208,24 @@ export function AdminNotificationBell({ onSelectTab }: { onSelectTab?: (tab: str
       setUnreadCount(count)
     } catch {}
   }
+
+  useEffect(() => {
+    if (!user?.id) return
+    fetchNotifications()
+    const interval = setInterval(fetchNotifications, 5000)
+    return () => clearInterval(interval)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id])
+
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClick)
+    return () => document.removeEventListener('mousedown', handleClick)
+  }, [])
 
   async function markRead(id: string) {
     if (!user?.id) return

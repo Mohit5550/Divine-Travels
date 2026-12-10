@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
+import { getAuthHeaders } from '@/lib/auth-client'
 
 interface Company {
   id: string
@@ -74,7 +75,7 @@ export function AdminCompanyPlans() {
 
   const fetchCompanies = async () => {
     try {
-      const res = await fetch('/api/companies')
+      const res = await fetch('/api/companies', { headers: { ...getAuthHeaders() } })
       if (res.ok) {
         const data = await res.json()
         setCompanies(data)
@@ -96,7 +97,7 @@ export function AdminCompanyPlans() {
 
   const fetchPlans = async (companyId: string) => {
     try {
-      const res = await fetch(`/api/company-plans?companyId=${companyId}`)
+      const res = await fetch(`/api/company-plans?companyId=${companyId}`, { headers: { ...getAuthHeaders() } })
       if (res.ok) {
         const data = await res.json()
         setCompanies((prev) => prev.map((c) => c.id === companyId ? { ...c, plans: data } : c))
@@ -125,7 +126,7 @@ export function AdminCompanyPlans() {
     try {
       const res = await fetch(url, {
         method,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify(body),
       })
       if (res.ok) {
@@ -146,7 +147,7 @@ export function AdminCompanyPlans() {
   const deleteCompany = async (id: string) => {
     if (!confirm('Delete this company and all its plans?')) return
     try {
-      const res = await fetch(`/api/companies/${id}`, { method: 'DELETE' })
+      const res = await fetch(`/api/companies/${id}`, { method: 'DELETE', headers: { ...getAuthHeaders() } })
       if (res.ok) {
         toast.success('Company deleted')
         fetchCompanies()
@@ -166,7 +167,7 @@ export function AdminCompanyPlans() {
     try {
       const res = await fetch(url, {
         method,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify(body),
       })
       if (res.ok) {
@@ -188,7 +189,7 @@ export function AdminCompanyPlans() {
   const deletePlan = async (id: string, companyId: string) => {
     if (!confirm('Delete this plan?')) return
     try {
-      const res = await fetch(`/api/company-plans/${id}`, { method: 'DELETE' })
+      const res = await fetch(`/api/company-plans/${id}`, { method: 'DELETE', headers: { ...getAuthHeaders() } })
       if (res.ok) {
         toast.success('Plan deleted')
         fetchPlans(companyId)

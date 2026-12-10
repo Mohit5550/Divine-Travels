@@ -36,7 +36,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ type: st
     const summary = await computeSummary(type as any, booking)
     return NextResponse.json({ receipts, summary })
   } catch (error: any) {
-    return NextResponse.json({ error: error?.message || 'Failed' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to fetch payments' }, { status: 500 })
   }
 }
 
@@ -128,6 +128,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ type: s
     })
   } catch (error: any) {
     console.error('Payment create error:', error)
-    return NextResponse.json({ error: error?.message || 'Failed to initiate payment' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to initiate payment' }, { status: 500 })
   }
 }

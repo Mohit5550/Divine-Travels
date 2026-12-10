@@ -5,10 +5,15 @@ import { toDirectImageUrl } from '@/lib/utils'
 import { getUserIdFromRequest } from '@/lib/get-user-id'
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const userId = getUserIdFromRequest(request)
+    if (!userId) return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
+    const user = await db.user.findUnique({ where: { id: userId } })
+    if (!user || user.role !== 'admin') return NextResponse.json({ error: 'Admin only' }, { status: 403 })
+
     const { id } = await params
     const blog = await db.blog.findUnique({
       where: { id },
@@ -61,10 +66,15 @@ export async function PUT(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const userId = getUserIdFromRequest(request)
+    if (!userId) return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
+    const user = await db.user.findUnique({ where: { id: userId } })
+    if (!user || user.role !== 'admin') return NextResponse.json({ error: 'Admin only' }, { status: 403 })
+
     const { id } = await params
     await db.blog.delete({ where: { id } })
     return NextResponse.json({ success: true })

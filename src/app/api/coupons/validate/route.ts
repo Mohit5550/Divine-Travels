@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { getUserIdFromRequest } from '@/lib/get-user-id'
 
 async function validateCouponLogic(code: string | null, amount: number | null, userId: string | null, category: string | null) {
   if (!code) {
@@ -93,7 +94,9 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url)
     const code = searchParams.get('code')
     const amount = searchParams.get('amount') ? Number(searchParams.get('amount')) : null
-    const userId = searchParams.get('userId')
+    // Identity comes from the verified JWT only — never from a query param,
+    // otherwise anyone could probe whether another account has prior bookings.
+    const userId = getUserIdFromRequest(request)
     const category = searchParams.get('category')
 
     const result = await validateCouponLogic(code, amount, userId, category)
@@ -110,7 +113,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const code = body.code
     const amount = body.totalAmount ? Number(body.totalAmount) : body.amount ? Number(body.amount) : null
-    const userId = body.userId || null
+    const userId = getUserIdFromRequest(request)
     const category = body.category || null
 
     const result = await validateCouponLogic(code, amount, userId, category)

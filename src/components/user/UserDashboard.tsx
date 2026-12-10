@@ -23,7 +23,7 @@ import { UserCartPanel } from './UserCartPanel'
 import { BookingVoucherModal, type BookingVoucherData } from '@/components/booking/BookingVoucherModal'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { getAuthHeaders } from '@/lib/auth-client'
+import { getAuthHeaders, getKnownTaxiIds } from '@/lib/auth-client'
 
   type UserTab = 'overview' | 'bookings' | 'package-bookings' | 'tours' | 'taxi' | 'wishlist' | 'cart' | 'reviews' | 'payments' | 'coupons' | 'timeline' | 'profile' | 'payment-requests'
 
@@ -78,7 +78,7 @@ export function UserDashboard() {
       localStorage.setItem('dt_service', 'unified')
       localStorage.setItem('dt_booking_type', bType)
       localStorage.setItem('dt_pay_type', 'advance')
-      window.location.href = payData.payment_page
+      window.location.assign(payData.payment_page)
     } catch {
       toast.error('Failed to initiate payment')
     }
@@ -99,7 +99,7 @@ export function UserDashboard() {
       localStorage.setItem('dt_service', 'unified')
       localStorage.setItem('dt_booking_type', bType)
       localStorage.setItem('dt_pay_type', 'balance')
-      window.location.href = payData.payment_page
+      window.location.assign(payData.payment_page)
     } catch {
       toast.error('Failed to initiate payment')
     }
@@ -176,7 +176,7 @@ export function UserDashboard() {
   const { data: taxiBookings = [], isLoading: taxiLoading } = useQuery({
     queryKey: ['user-taxi-bookings-stats', user?.id],
     queryFn: async () => {
-      const res = await fetch('/api/taxi-bookings', { headers: { ...getAuthHeaders() } })
+      const res = await fetch(`/api/taxi-bookings${getKnownTaxiIds()}`, { headers: { ...getAuthHeaders() } })
       if (!res.ok) return []
       return res.json()
     },
@@ -814,7 +814,7 @@ export function UserDashboard() {
                                 localStorage.setItem('dt_service', 'unified')
                                 localStorage.setItem('dt_booking_type', bType)
                                 localStorage.setItem('dt_pay_type', 'balance')
-                                window.location.href = payData.payment_page
+                                window.location.assign(payData.payment_page)
                               }).catch(() => toast.error('Failed to initiate payment'))
                             }}>
                               Pay ₹{pr.balanceAmount}
@@ -1079,7 +1079,7 @@ export function UserDashboard() {
                                       localStorage.setItem('dt_service', 'unified')
                                       localStorage.setItem('dt_booking_type', bType)
                                       localStorage.setItem('dt_pay_type', 'balance')
-                                      window.location.href = payData.payment_page
+                                      window.location.assign(payData.payment_page)
                                     }).catch(() => toast.error('Failed to initiate payment'))
                                   }}>
                                     Pay Now
